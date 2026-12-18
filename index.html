@@ -186,7 +186,7 @@
   </div>
 
   <div class="row">
-    <button id="ringsbtn" class="on">SIGNAL RINGS: ON</button>
+    <button id="ringsbtn" class="on">SUPERPOSITION: ON</button>
     <div class="slider"><label for="speed">RING SPEED <span id="speedval">1.0x</span></label>
       <input type="range" id="speed" min="0" max="300" value="100"></div>
     <div class="slider"><label for="velocity">PULSE VELOCITY <span id="velval">1.0x</span></label>
@@ -279,10 +279,18 @@ function hud() {
     " · MODE " + modes[modeIdx];
 }
 setInterval(hud, 1000); hud();
+/* SUPERPOSITION seats — owner at centre, every reading the browser can
+   honestly give plotted around his position. Wi-Fi scan is NOT carried
+   by the web: that seat reads NO MEASURE, never invented nets. */
+var sup = { heading: null, sigType: null, downlink: null, rtt: null,
+  battery: null, charging: false, motion: null, xr: "NO MEASURE" };
 function signalHud(xrText) {
   var c = navigator.connection, sig = "SIGNAL NO MEASURE";
-  if (c && c.effectiveType) {
-    sig = "SIGNAL " + c.effectiveType.toUpperCase() + (c.downlink ? " · " + c.downlink + " Mb/s" : "");
+  sup.sigType = c && c.effectiveType ? c.effectiveType.toUpperCase() : null;
+  sup.downlink = c && c.downlink ? c.downlink : null;
+  sup.rtt = c && c.rtt ? c.rtt : null;
+  if (sup.sigType) {
+    sig = "SIGNAL " + sup.sigType + (sup.downlink ? " · " + sup.downlink + " Mb/s" : "");
   }
   $("hudR").innerHTML = sig + "<br>" + xrText;
 }
@@ -293,6 +301,7 @@ if (navigator.xr && navigator.xr.isSessionSupported) {
     navigator.xr.isSessionSupported("immersive-vr").catch(function () { return false; })
   ]).then(function (r) {
     xrText = "ARVR " + (r[0] ? "AR READY" : r[1] ? "VR READY" : "NOT CARRIED");
+    sup.xr = xrText.replace("ARVR ", "");
     signalHud(xrText);
   });
 } else { signalHud(xrText); }
@@ -301,11 +310,16 @@ if (navigator.connection && navigator.connection.addEventListener) {
 }
 if (navigator.getBattery) {
   navigator.getBattery().then(function (b) {
-    function show() { log("Battery " + Math.round(b.level * 100) + "%" + (b.charging ? " charging" : "")); }
+    function show() {
+      sup.battery = Math.round(b.level * 100); sup.charging = !!b.charging;
+      log("Battery " + sup.battery + "%" + (b.charging ? " charging" : ""));
+    }
     show(); b.addEventListener("levelchange", show);
+    b.addEventListener("chargingchange", show);
   }).catch(function () {});
 }
 function headingHud(deg) {
+  if (deg !== null) sup.heading = deg;
   $("hudL").innerHTML = (deg === null ? "HEADING NO MEASURE" :
     "HEADING " + ("00" + Math.round(deg)).slice(-3) + "°") + "<br>MODE " + modes[modeIdx];
 }
@@ -451,14 +465,20 @@ $("velocity").addEventListener("input", function () {
 });
 $("ringsbtn").addEventListener("click", function () {
   ringsOn = !ringsOn;
-  this.textContent = "SIGNAL RINGS: " + (ringsOn ? "ON" : "OFF");
+  this.textContent = "SUPERPOSITION: " + (ringsOn ? "ON" : "OFF");
   this.className = ringsOn ? "on" : "";
   if (!ringsOn) rctx.clearRect(0, 0, ringsCanvas.width, ringsCanvas.height);
-  log("Signal rings " + (ringsOn ? "ON — hung in space over the feed." : "OFF."));
+  log("Superposition " + (ringsOn ? "ON — you at centre, signal plotted around you." : "OFF."));
 });
 window.addEventListener("deviceorientation", function (e) {
   if (e.gamma !== null) lookX = Math.max(-1, Math.min(1, e.gamma / 45));
   if (e.beta !== null) lookY = Math.max(-1, Math.min(1, (e.beta - 60) / 45));
+});
+window.addEventListener("devicemotion", function (e) {
+  var a = e.accelerationIncludingGravity;
+  if (a && a.x !== null) {
+    sup.motion = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+  }
 });
 function drawRings(cx, cy, R, t) {
   var tilt = 0.42 + lookY * 0.18;              /* ring plane tilt, look moves it */
@@ -490,6 +510,69 @@ function drawRings(cx, cy, R, t) {
   g.addColorStop(1, "rgba(140,240,180,0)");
   rctx.fillStyle = g;
   rctx.beginPath(); rctx.arc(cx + sway, cy, core * 2.2, 0, Math.PI * 2); rctx.fill();
+
+  /* SUPERPOSITION — "I'm the superposition." Owner at centre, all signal
+     the browser can honestly read plotted around his position, heading-
+     aware: cardinals rotate against his heading, seats pulse on the rings.
+     Wi-Fi scan seat is NO MEASURE on the web — labeled, never invented. */
+  var ox = cx + sway, oy = cy;
+  var hdg = sup.heading === null ? 0 : sup.heading;
+  function bearing(deg, dist) {
+    var th = (deg - hdg - 90) * Math.PI / 180;
+    return [ox + Math.cos(th) * dist, oy + Math.sin(th) * dist * 0.82];
+  }
+  rctx.font = "700 13px Consolas, monospace";
+  rctx.textAlign = "center"; rctx.textBaseline = "middle";
+  var cards = [["N", 0], ["E", 90], ["S", 180], ["W", 270]];
+  for (var ci = 0; ci < cards.length; ci++) {
+    var cp = bearing(cards[ci][1], R * 1.02);
+    rctx.fillStyle = cards[ci][0] === "N" ? "rgba(240,183,163,.95)" : "rgba(183,240,194,.8)";
+    rctx.fillText(cards[ci][0], cp[0], cp[1]);
+  }
+  if (sup.heading === null) {
+    rctx.fillStyle = "rgba(216,201,163,.85)";
+    rctx.font = "700 11px Consolas, monospace";
+    rctx.fillText("HEADING NO MEASURE · N UP", ox, oy - R * 1.16);
+  }
+  var seats = [
+    { deg: 35, label: sup.sigType ? sup.sigType + (sup.downlink ? " " + sup.downlink + "Mb/s" : "")
+        : "SIGNAL NO MEASURE",
+      frac: sup.downlink ? Math.max(.3, Math.min(1, sup.downlink / 10)) : .45,
+      col: "140,240,180" },
+    { deg: 110, label: sup.rtt ? "RTT " + sup.rtt + "ms" : "RTT NO MEASURE",
+      frac: .62, col: "170,230,255" },
+    { deg: 185, label: sup.battery === null ? "BATT NO MEASURE"
+        : "BATT " + sup.battery + "%" + (sup.charging ? " CHG" : ""),
+      frac: sup.battery === null ? .5 : .35 + sup.battery / 100 * .55,
+      col: "216,201,163" },
+    { deg: 255, label: sup.motion === null ? "MOTION NO MEASURE"
+        : "MOTION " + sup.motion.toFixed(1),
+      frac: sup.motion === null ? .5 : Math.max(.3, Math.min(1, sup.motion / 14)),
+      col: "240,183,163" },
+    { deg: 320, label: "WIFI SCAN NO MEASURE", frac: .78, col: "169,179,154" },
+    { deg: 75, label: "ARVR " + sup.xr, frac: .55, col: "183,240,194" }
+  ];
+  for (var si = 0; si < seats.length; si++) {
+    var seat = seats[si];
+    var pulse = 1 + 0.07 * Math.sin(t * 0.004 * pulseVel + si * 1.9);
+    var sp = bearing(seat.deg, R * seat.frac * pulse);
+    rctx.strokeStyle = "rgba(" + seat.col + ",.45)";
+    rctx.lineWidth = 1.4;
+    rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(sp[0], sp[1]); rctx.stroke();
+    rctx.fillStyle = "rgba(" + seat.col + ",.95)";
+    rctx.beginPath(); rctx.arc(sp[0], sp[1], 4.5, 0, Math.PI * 2); rctx.fill();
+    rctx.font = "700 11px Consolas, monospace";
+    rctx.shadowColor = "#000"; rctx.shadowBlur = 4;
+    rctx.fillText(seat.label, sp[0], sp[1] - 13);
+    rctx.shadowBlur = 0;
+  }
+  /* the superposition himself */
+  rctx.fillStyle = "#fff";
+  rctx.beginPath(); rctx.arc(ox, oy, 4, 0, Math.PI * 2); rctx.fill();
+  rctx.font = "700 12px Consolas, monospace";
+  rctx.shadowColor = "#000"; rctx.shadowBlur = 4;
+  rctx.fillText("YOU", ox, oy + core * 2.2 + 11);
+  rctx.shadowBlur = 0;
 }
 function ringsFrame(t) {
   requestAnimationFrame(ringsFrame);
