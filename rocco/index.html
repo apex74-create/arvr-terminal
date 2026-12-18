@@ -209,4 +209,83 @@ $('luxbtn').onclick=()=>{
    'BLENDED LUX armed — NO MEASURE until camera is live. Press OPEN CAMERA; lux throws itself in the second the feed lands.'}
  else{cancelAnimationFrame(luxRAF);
   $('camstate').textContent='Blended Lux off — plain live feed.'}};
-</script></body></html>
+</script><!-- TREMMEN BALL vc2 army-headset overlay: constellation shelf tilt, inertial trail->BBs, centroid %, corner reads, cardboard 3D. Seats honest: native APK __apexSeats when present, else web NO MEASURE. -->
+<style>#trem{position:fixed;inset:0;pointer-events:none;z-index:60}
+#trembar{position:fixed;left:8px;bottom:8px;z-index:61;display:flex;gap:8px}
+#trembar button{pointer-events:auto;background:#2c3220;color:#ffe9a8;border:2px solid #8a9a5b;border-radius:10px;padding:12px 16px;font-weight:800;font-size:16px}
+#trembar button.on{background:#ffe9a8;color:#222}</style>
+<canvas id="trem"></canvas>
+<div id="trembar"><button id="trembtn">TREMMEN BALL: ON</button><button id="cardbtn">CARDBOARD 3D: OFF</button></div>
+<script>
+(function(){let on=true,card=false,trail=[],tx=0,ty=0,still=0,last=performance.now(),head=null,pitch=0,roll=0;
+const cv=document.getElementById('trem'),x=cv.getContext('2d');
+const stars=Array.from({length:90},(_,i)=>{let r=Math.sin(i*127.1)*43758.5;return[r-Math.floor(r),Math.abs(Math.sin(i*311.7))]});
+addEventListener('deviceorientation',e=>{if(e.alpha!=null)head=e.webkitCompassHeading??(360-e.alpha);pitch=e.beta?e.beta-90:0;roll=e.gamma||0});
+function seats(){return window.__apexSeats||null}
+function drawEye(cx,cy,R,eye){const s=seats();const flat=Math.max(0,1-Math.abs(pitch)/45),tilt=.82-.30*flat;
+ x.strokeStyle='rgba(90,255,150,.55)';x.lineWidth=2;[.33,.66,1].forEach(f=>{x.beginPath();x.ellipse(cx,cy,R*f,R*f*tilt,0,0,7);x.stroke()});
+ stars.forEach((st,i)=>{let a=st[0]*6.283-(head?head*Math.PI/180:0),rr=R*(.25+.72*st[1]);
+  x.fillStyle='rgba(190,220,255,.85)';x.beginPath();x.arc(cx+rr*Math.cos(a)+eye*6,cy+rr*Math.sin(a)*tilt,i%7?2:4,0,7);x.fill()});
+ // wifi globes aircraft-radar big tags (native only; web honest)
+ let nets=s&&s.wifi?s.wifi:[];
+ nets.slice(0,8).forEach((n,i)=>{let f=Math.max(.15,Math.min(1,(n.dbm+95)/55)),a=(n.channel>0?n.channel*24:i*47)*Math.PI/180-(head?head*Math.PI/180:0);
+  let gx=cx+R*f*Math.cos(a),gy=cy+R*f*Math.sin(a)*tilt;
+  x.fillStyle=['#ffdc3c','#50e6ff','#ff6ec8','#8cff5a'][i%4];x.beginPath();x.arc(gx,gy,14+18*f,0,7);x.fill();
+  x.fillStyle='#fff';x.beginPath();x.arc(gx-6,gy-6,6,0,7);x.fill();
+  x.font='800 26px sans-serif';let t=n.ssid+' '+n.dbm,tw=x.measureText(t).width;
+  x.fillStyle='rgba(0,0,0,.75)';x.fillRect(Math.min(innerWidth-tw-8,gx+18),gy-30,tw+10,36);
+  x.fillStyle='#ffe9a8';x.fillText(t,Math.min(innerWidth-tw-3,gx+23),gy-3)});
+ if(!nets.length){x.font='800 26px sans-serif';x.fillStyle='#ffdc3c';x.fillText('WIFI NO MEASURE — web blind, APK seat reads it',cx-R+10,cy-R*tilt-14)}
+ // centroids % leaning
+ let cents=s&&s.centroids?s.centroids:[],lx=0,ly=0;
+ cents.forEach(c=>{let a=c.angle*Math.PI/180;lx+=Math.cos(a)*c.pct/100;ly+=Math.sin(a)*c.pct/100;
+  let gx=cx+R*.78*Math.cos(a),gy=cy+R*.78*Math.sin(a)*tilt;
+  x.fillStyle='#ffbe3c';x.beginPath();x.arc(gx,gy,10+c.pct*.35,0,7);x.fill();
+  x.font='800 24px sans-serif';x.fillStyle='#ffdc78';x.fillText(c.name+' '+c.pct+'%',gx-50,gy-24)});
+ let bx=cx+tx+lx*R*.22+eye*10,by=cy+ty+ly*R*.22*tilt,now=performance.now();
+ if(still>900){trail.forEach((q,i)=>{if(i%3)return;let f=Math.min(1,i/60);
+   x.fillStyle='rgba(255,230,150,.95)';x.beginPath();
+   x.arc(q[0]+(bx-q[0])*f+Math.sin(now/90+i)*3,q[1]+(by-q[1])*f+Math.cos(now/110+i)*3,5,0,7);x.fill()});
+  x.fillStyle='rgba(255,210,80,.35)';x.beginPath();x.arc(bx,by,44,0,7);x.fill();
+  x.fillStyle='#ffe182';x.beginPath();x.arc(bx,by,20+Math.sin(now/120)*3,0,7);x.fill();
+  x.font='800 24px sans-serif';x.fillStyle='#fff';x.fillText('TREMMEN BALL · STILL',bx+28,by+8);
+ }else{x.strokeStyle='rgba(255,230,150,.9)';x.lineWidth=5;x.beginPath();
+  trail.forEach((q,i)=>i?x.lineTo(q[0]+eye*8,q[1]):x.moveTo(q[0]+eye*8,q[1]));x.stroke();
+  x.fillStyle='#ffe182';x.beginPath();x.arc(bx,by,15,0,7);x.fill()}
+ x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,9,0,7);x.fill();
+ x.font='800 26px sans-serif';x.fillText('YOU',cx+14,cy+9);
+ x.fillStyle='#beffd2';x.font='800 22px sans-serif';
+ x.fillText((flat>.6?'COMPASS FLAT · ':'')+'SHELF TILT '+Math.round(flat*100)+'%',cx-R+8,cy+R*tilt+34);
+ // corner full reads split Signal Scope style
+ let L=s?('CELL/IP '+(s.cellular?s.cellular.type+' '+(s.cellular.carrier||'')+' '+(s.cellular.dbm??'NO MEASURE')+'dBm':'NO MEASURE')+'\n'+(s.ip?s.ip.transport+' '+s.ip.addresses:'IP NO MEASURE')):'CELL/IP NO MEASURE — web seat\nIP NO MEASURE';
+ let Rr=s?('BT+WIFI '+(s.bluetoothState||'')+'\n'+(s.wifiState||'')):'BT+WIFI NO MEASURE — web blind';
+ x.font='800 22px sans-serif';
+ [ [L,12,'left','#8cffa9'],[Rr,innerWidth-12,'right','#78e1ff'] ].forEach(([t,px,al,col])=>{
+  let lines=t.split('\n');x.textAlign=al;x.fillStyle='rgba(0,0,0,.78)';
+  let w=Math.max(...lines.map(l=>x.measureText(l).width))+18;
+  x.fillRect(al=='left'?6:innerWidth-w-6,6,w,18+lines.length*28);
+  x.fillStyle=col;lines.forEach((l,i)=>x.fillText(l,px,36+i*28))});
+ x.textAlign='left';
+}
+function frame(){requestAnimationFrame(frame);let now=performance.now(),dt=Math.min(200,now-last);last=now;
+ if(cv.width!=innerWidth||cv.height!=innerHeight){cv.width=innerWidth;cv.height=innerHeight}
+ x.clearRect(0,0,cv.width,cv.height);if(!on)return;
+ let gx=Math.max(-1,Math.min(1,roll/45)),gy=Math.max(-1,Math.min(1,pitch/45));
+ let R=Math.min(innerWidth,innerHeight)/2-16;
+ tx+=(gx*R*.55-tx)*.018;ty+=(gy*R*.55-ty)*.018; // bend slowed
+ if(Math.hypot(gx,gy)<.08)still+=dt;else still=0;
+ trail.unshift([innerWidth/2+tx,innerHeight/2+ty,now]);
+ trail=trail.filter(q=>now-q[2]<2600); // eats up faster
+ if(card){drawEye(innerWidth/4,innerHeight/2,Math.min(innerWidth/4,innerHeight/2)-14,-1);
+  drawEye(innerWidth*3/4,innerHeight/2,Math.min(innerWidth/4,innerHeight/2)-14,1);
+  x.strokeStyle='#fff';x.lineWidth=5;x.beginPath();x.moveTo(innerWidth/2,0);x.lineTo(innerWidth/2,innerHeight);x.stroke();
+ }else drawEye(innerWidth/2,innerHeight/2,R,0);
+}
+frame();
+document.getElementById('trembtn').onclick=e=>{on=!on;e.target.textContent='TREMMEN BALL: '+(on?'ON':'OFF');e.target.classList.toggle('on',on)};
+document.getElementById('trembtn').classList.add('on');
+document.getElementById('cardbtn').onclick=e=>{card=!card;e.target.textContent='CARDBOARD 3D: '+(card?'ON':'OFF');e.target.classList.toggle('on',card);
+ if(card&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
+})();
+</script>
+</body></html>
