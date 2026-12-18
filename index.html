@@ -146,6 +146,56 @@
     .deck button { min-height: 36px; }
     #pull { min-height: 46px; }
   }
+
+  /* RUNNING PLATES — pulse hits, ID plate pops corner, stacks side rail */
+  #idstack { position:absolute; right:8px; top:56px; z-index:8; display:flex;
+    flex-direction:column; gap:5px; width:158px; pointer-events:none; }
+  .idplate { border:2px solid #d8c9a3; border-radius:8px; padding:5px 8px;
+    background:linear-gradient(180deg,rgba(69,72,57,.94),rgba(34,37,30,.94));
+    box-shadow:inset 0 1px 0 #7d8170,0 3px 8px rgba(0,0,0,.55);
+    font-family:Consolas,monospace; font-size:11px; color:#e8f5df; line-height:1.35;
+    animation:idpop .28s ease-out; }
+  .idplate b { color:#d8c9a3; letter-spacing:1px; }
+  @keyframes idpop { from { transform:translateX(26px); opacity:0; }
+    to { transform:none; opacity:1; } }
+  /* FREQUENCY BANDS running across — labeled, NO MEASURE where web is blind */
+  #bands { position:absolute; left:0; right:0; bottom:26px; z-index:7;
+    display:flex; flex-direction:column; gap:2px; pointer-events:none; padding:0 8px; }
+  .band { display:flex; align-items:center; gap:6px; font-family:Consolas,monospace;
+    font-size:10px; color:#cfe8c8; text-shadow:0 1px 2px #000; }
+  .band .bl { flex:0 0 168px; white-space:nowrap; overflow:hidden; text-align:right; letter-spacing:.5px; }
+  .band .track { flex:1; height:7px; border:1px solid rgba(216,201,163,.5);
+    border-radius:4px; background:rgba(10,12,10,.55); overflow:hidden; }
+  .band .fill { height:100%; width:30%;
+    background:repeating-linear-gradient(90deg,#8cf0b4 0 8px,#3d7a52 8px 16px);
+    animation:bandrun 1.6s linear infinite; }
+  @keyframes bandrun { from { background-position:0 0; } to { background-position:32px 0; } }
+  /* dual-eye goggle frame plates */
+  .eye { border:2px solid rgba(216,201,163,.45); }
+  body.cardboard #eyeL { border-radius:12px 4px 4px 12px; }
+  body.cardboard #eyeR { border-radius:4px 12px 12px 4px; }
+  #stripbar { display:none; }
+  @media (orientation: landscape) and (min-width:640px) {
+    .plate { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto; }
+    .headplate { grid-column:1; }
+    #housingwrap { grid-column:1; grid-row:2; }
+    #stripbar { display:flex; grid-row:3; align-items:center; gap:8px; min-height:28px;
+      border:2px solid #4c5044; border-radius:9px; padding:3px 8px;
+      background:linear-gradient(180deg,#33362c,#22251e);
+      box-shadow:inset 0 1px 0 #5f6355; overflow:hidden; }
+    #stripbar .label { flex:none; }
+    #stripbar #strip { margin:0; flex-wrap:nowrap; overflow-x:auto; }
+    #stripbar #strip figure { width:52px; flex:none; }
+    .deck { grid-column:1; grid-row:4; overflow:visible; }
+    .deck .row { flex-direction:row; }
+    .deck button, .deck .slider { flex:1 1 0; width:auto; }
+    .deck .ctlplate { display:flex; gap:5px; align-items:stretch; padding:5px; }
+    .deck .row { display:contents; }
+    .deck button { min-height:34px; font-size:11px; padding:2px 3px; }
+    #pull { flex:1.6 1 0; min-height:34px; font-size:14px; }
+    .deck .slider { flex:1.3 1 0; padding:2px 6px 0; }
+    .deck .slider input[type=range] { min-height:20px; }
+  }
   @media (orientation: portrait) {
     .sub { display: none; }
   }
@@ -170,8 +220,11 @@
     <div class="hud" id="hudL">HEADING NO MEASURE<br>MODE DAY OPTICS</div>
     <div class="hud" id="hudR">SIGNAL NO MEASURE<br>ARVR NO MEASURE</div>
     <div class="hud" id="hudB">FEED STANDBY</div>
+    <div id="idstack"></div>
+    <div id="bands"></div>
   </div></div>
 
+  <div id="stripbar"><span class="label">PICTOGRAPHS · COMPACT SEAT</span><span id="stripseat"></span></div>
   <div class="deck"><div class="ctlplate">
   <div class="row"><button id="pull">PULL ARVR PERMISSION</button></div>
   <div class="row">
@@ -631,6 +684,62 @@ function ringsFrame(t) {
   }
 }
 requestAnimationFrame(ringsFrame);
+
+/* RUNNING PLATES + BANDS — pulse out, hit, ID plate pops, stacks. */
+(function () {
+  var strip = $("strip"); if (strip) $("stripseat").appendChild(strip);
+  if (window.innerWidth > window.innerHeight && !document.body.classList.contains("cardboard")) {
+    document.body.classList.add("cardboard");
+    $("cardboard").textContent = "CARDBOARD: ON"; $("cardboard").className = "on";
+  }
+  var bandDefs = [
+    ["CELL", function () { return sup.sigType ? sup.sigType + (sup.downlink ? " " + sup.downlink + "Mb/s" : "") : "NO MEASURE"; },
+     function () { return sup.downlink ? Math.min(96, 25 + sup.downlink * 8) : 12; }],
+    ["WIFI 2.4G", function () { return "NO MEASURE · WEB BLIND"; }, function () { return 8; }],
+    ["WIFI 5G", function () { return "NO MEASURE · WEB BLIND"; }, function () { return 8; }],
+    ["UHF TV", function () { return "NO MEASURE"; }, function () { return 8; }],
+    ["MOTION", function () { return sup.motion === null ? "NO MEASURE" : sup.motion.toFixed(1) + " m/s2"; },
+     function () { return sup.motion === null ? 8 : Math.min(96, sup.motion * 6); }]
+  ];
+  var bandsEl = $("bands"), fills = [], labels = [];
+  bandDefs.forEach(function (b) {
+    var row = document.createElement("div"); row.className = "band";
+    row.innerHTML = '<span class="bl"></span><span class="track"><span class="fill" style="display:block"></span></span>';
+    bandsEl.appendChild(row);
+    labels.push(row.querySelector(".bl")); fills.push(row.querySelector(".fill"));
+  });
+  function bandTick() {
+    bandDefs.forEach(function (b, i) {
+      labels[i].textContent = b[0] + " " + b[1]();
+      fills[i].style.width = b[2]() + "%";
+    });
+  }
+  bandTick(); setInterval(bandTick, 900);
+  var hitIdx = 0;
+  function seatsNow() {
+    return [
+      ["SIGNAL", sup.sigType ? sup.sigType + (sup.downlink ? " · " + sup.downlink + " Mb/s" : "") : "NO MEASURE"],
+      ["RTT", sup.rtt ? sup.rtt + " ms" : "NO MEASURE"],
+      ["HEADING", sup.heading === null ? "NO MEASURE" : Math.round(sup.heading) + "°"],
+      ["BATTERY", sup.battery === null ? "NO MEASURE" : sup.battery + "%" + (sup.charging ? " CHG" : "")],
+      ["MOTION", sup.motion === null ? "NO MEASURE" : sup.motion.toFixed(1) + " m/s2"],
+      ["WIFI SCAN", "NO MEASURE · WEB BLIND"],
+      ["ARVR", sup.xr]
+    ];
+  }
+  setInterval(function () {
+    if (!ringsOn) return;
+    var seats = seatsNow(), seat = seats[hitIdx % seats.length]; hitIdx += 1;
+    var now = new Date();
+    var ts = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) +
+      ":" + ("0" + now.getSeconds()).slice(-2);
+    var plate = document.createElement("div"); plate.className = "idplate";
+    plate.innerHTML = "<b>PULSE HIT · " + seat[0] + "</b><br>" + seat[1] + " · " + ts;
+    var stack = $("idstack");
+    stack.insertBefore(plate, stack.firstChild);
+    while (stack.children.length > 5) stack.removeChild(stack.lastChild);
+  }, 1500);
+})();
 log("Secure context: " + (window.isSecureContext ? "YES — permission can pull." :
   "NO — camera needs HTTPS."));
 </script>
