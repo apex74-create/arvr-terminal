@@ -8,23 +8,53 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #141612; color: #e8e4d8; font-family: "Segoe UI", system-ui, sans-serif; }
-  body { padding: 10px; max-width: 1100px; margin: 0 auto; overflow-x: hidden; }
+  body { padding: 6px; overflow-x: hidden; }
   img, video, canvas { max-width: 100%; }
+  /* STACK-AND-SHADE PLATES — hunter goggle housing, turned on its side.
+     Viewer owns the real estate: full-viewport optics, compact controls,
+     all talking collapsed behind toggles below the fold. */
   .plate { width: 100%; position: relative; border: 3px solid #4a4d45; border-radius: 14px;
-    background: linear-gradient(160deg, #2c2f28, #1d201b 60%, #262922);
-    box-shadow: inset 0 0 0 2px #101210, inset 0 2px 0 #5a5e54, 0 6px 18px rgba(0,0,0,.6);
-    padding: 14px; }
+    background: linear-gradient(160deg, #3a3d31, #23261e 55%, #31342a);
+    box-shadow: inset 0 0 0 2px #101210, inset 0 2px 0 #6b6f5c, inset 0 -3px 0 #171a14,
+      0 6px 18px rgba(0,0,0,.6);
+    padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    height: calc(100dvh - 12px); min-height: 480px; }
+  .plate::before { content: ""; position: absolute; inset: 5px; border-radius: 10px;
+    border: 2px solid rgba(216,201,163,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.14),
+    inset 0 -2px 0 rgba(0,0,0,.5); pointer-events: none; z-index: 8; }
+  .headplate { position: relative; border: 2px solid #565a4a; border-radius: 9px;
+    background: linear-gradient(180deg, #454839, #2c2f26);
+    box-shadow: inset 0 1px 0 #7d8170, inset 0 -2px 0 #171a14; padding: 5px 34px 6px; }
+  .screw { position: absolute; width: 11px; height: 11px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c9c2a8, #6b6f63 65%, #3c3f38);
+    box-shadow: inset 0 -1px 2px rgba(0,0,0,.7); }
+  .screw::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%;
+    height: 2px; margin-top: -1px; background: #23261e; transform: rotate(38deg); }
+  .screw.sl { left: 8px; top: 50%; margin-top: -6px; }
+  .screw.sr { right: 8px; top: 50%; margin-top: -6px; }
+  .deck { display: flex; flex-direction: column; gap: 6px; }
+  .ctlplate { border: 2px solid #4c5044; border-radius: 10px; padding: 6px;
+    background: linear-gradient(180deg, #33362c, #22251e);
+    box-shadow: inset 0 1px 0 #5f6355, inset 0 -2px 0 #141612; }
   .bolt { position: absolute; width: 14px; height: 14px; background: #6b6f63;
     clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
   .bolt.tl { top: 6px; left: 6px; } .bolt.tr { top: 6px; right: 6px; }
   .bolt.bl { bottom: 6px; left: 6px; } .bolt.br { bottom: 6px; right: 6px; }
   .step { border: 2px solid #3c3f38; border-radius: 10px; background: #22251f;
-    box-shadow: inset 0 1px 0 #4c5047; padding: 10px; margin-top: 10px; }
-  h1 { overflow-wrap: break-word; font-size: clamp(17px, 3.4vw, 26px); letter-spacing: 2px; text-align: center;
-    color: #d8c9a3; text-shadow: 0 2px 0 #000; }
-  .sub { overflow-wrap: break-word; text-align: center; color: #a9b39a; font-size: 13px; letter-spacing: 1px; margin-top: 3px; }
-  #housing { position: relative; margin-top: 12px; border: 4px solid #565a4e; border-radius: 18px;
-    background: #0a0c0a; overflow: hidden; aspect-ratio: 16 / 9; max-height: 62vh; width: 100%; }
+    box-shadow: inset 0 1px 0 #4c5047; padding: 10px; margin-top: 8px; }
+  h1 { overflow-wrap: break-word; font-size: clamp(15px, 3vw, 22px); letter-spacing: 2px; text-align: center;
+    color: #d8c9a3; text-shadow: 0 2px 0 #000; line-height: 1.15; }
+  .sub { overflow-wrap: break-word; text-align: center; color: #a9b39a; font-size: 11px; letter-spacing: 1px; margin-top: 2px; }
+  /* stepped goggle housing: outer step plate -> mid step -> clear plate -> glass */
+  #housingwrap { flex: 1 1 auto; min-height: 0; position: relative; border: 3px solid #5c6050;
+    border-radius: 20px; padding: 7px;
+    background: linear-gradient(165deg, #4a4d3e, #2a2d24 55%, #3d4034);
+    box-shadow: inset 0 2px 0 #7d8170, inset 0 -3px 0 #141612, 0 4px 14px rgba(0,0,0,.55); }
+  #housingwrap::before { content: ""; position: absolute; inset: 3px; border-radius: 16px;
+    border: 2px solid rgba(216,201,163,.35); pointer-events: none; z-index: 9; }
+  #housing { position: relative; height: 100%; border: 3px solid #6b6f5c; border-radius: 15px;
+    background: #0a0c0a; overflow: hidden; width: 100%;
+    box-shadow: inset 0 0 0 2px #101210, inset 0 0 26px rgba(0,0,0,.65); }
   .eye { position: absolute; top: 0; bottom: 0; overflow: hidden; }
   #eyeL { left: 0; right: 0; }
   #eyeR { display: none; }
@@ -60,15 +90,26 @@
   #feedstate { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center;
     justify-content: center; text-align: center; padding: 20px; color: #a9b39a;
     font-size: clamp(14px, 2.6vw, 19px); letter-spacing: 1px; }
-  .row { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  button { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; min-height: 52px; border-radius: 10px; cursor: pointer;
+  .row { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .row + .row { margin-top: 6px; }
+  button { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; min-height: 42px; border-radius: 9px; cursor: pointer;
     border: 2px solid #6b6f63; background: linear-gradient(180deg, #4c5044, #33362e);
-    color: #f0ead8; font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    color: #f0ead8; font-size: 13px; font-weight: 700; letter-spacing: .5px; padding: 4px 6px;
     box-shadow: inset 0 1px 0 #7d8172, 0 3px 0 #101210; }
   button:active { transform: translateY(2px); }
   button.on { background: linear-gradient(180deg, #7a6a3f, #57492a); border-color: #d8c9a3; }
-  #pull { flex-basis: 100%; min-height: 64px; font-size: clamp(17px, 3.4vw, 22px);
+  #pull { flex-basis: 100%; min-height: 48px; font-size: clamp(16px, 3vw, 20px);
     background: linear-gradient(180deg, #5d7247, #3d4f2e); border-color: #b7f0c2; }
+  details.talk { border: 2px solid #4c5044; border-radius: 10px; margin-top: 8px;
+    background: linear-gradient(180deg, #2e3129, #20231c);
+    box-shadow: inset 0 1px 0 #5f6355; }
+  details.talk > summary { cursor: pointer; list-style: none; padding: 12px 14px;
+    color: #d8c9a3; font-size: 14px; font-weight: 700; letter-spacing: 2px; }
+  details.talk > summary::-webkit-details-marker { display: none; }
+  details.talk > summary::after { content: " +"; color: #b7f0c2; }
+  details.talk[open] > summary::after { content: " –"; }
+  details.talk .talkbody { padding: 0 12px 12px; }
+  details.talk .step { margin-top: 0; border: none; background: transparent; box-shadow: none; padding: 0; }
   #pull.live { background: linear-gradient(180deg, #7a4a3f, #57302a); border-color: #f0b7a3; }
   .label { color: #d8c9a3; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
   #log { font-family: Consolas, monospace; font-size: 13px; line-height: 1.6; max-height: 170px;
@@ -87,19 +128,37 @@
     padding: 1px 6px; font-size: 13px; color: #b7f0c2; }
   #rings { position: absolute; inset: 0; z-index: 4; pointer-events: none; width: 100%; height: 100%; }
   .slider { flex: 1 1 0; min-width: 0; background: #22251f; border: 2px solid #3c3f38;
-    border-radius: 10px; padding: 8px 10px; }
-  .slider label { display: block; color: #d8c9a3; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
-  .slider input[type=range] { width: 100%; min-height: 36px; accent-color: #b7f0c2; }
-  .foot { text-align: center; color: #7d8474; font-size: 12px; margin-top: 12px; letter-spacing: 1px; }
+    border-radius: 9px; padding: 4px 8px 2px; }
+  .slider label { display: block; color: #d8c9a3; font-size: 11px; letter-spacing: 1px; font-weight: 700; }
+  .slider input[type=range] { width: 100%; min-height: 28px; accent-color: #b7f0c2; }
+  .foot { text-align: center; color: #7d8474; font-size: 12px; margin: 10px 0 4px; letter-spacing: 1px; }
+  /* LANDSCAPE-FIRST — goggle turned on its side: glass owns the left,
+     control plates stack down the right rail. */
+  @media (orientation: landscape) and (min-width: 640px) {
+    .plate { display: grid; grid-template-columns: minmax(0, 1fr) 252px;
+      grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; }
+    .sub { display: none; }
+    .headplate { grid-column: 1 / -1; }
+    #housingwrap { grid-column: 1; grid-row: 2; }
+    .deck { grid-column: 2; grid-row: 2; overflow-y: auto; }
+    .deck .row { flex-direction: column; }
+    .deck button, .deck .slider { flex: none; width: 100%; }
+    .deck button { min-height: 36px; }
+    #pull { min-height: 46px; }
+  }
+  @media (orientation: portrait) {
+    .sub { display: none; }
+  }
 </style>
 </head>
 <body>
 <div class="plate">
   <div class="bolt tl"></div><div class="bolt tr"></div><div class="bolt bl"></div><div class="bolt br"></div>
+  <div class="headplate"><div class="screw sl"></div><div class="screw sr"></div>
   <h1>ARCTIC FOX ARVR TERMINAL</h1>
-  <div class="sub">HUNTER BINOCULAR &middot; CLEAR HOOD &middot; LIVE OPTICS &middot; WEB TERMINAL ENDPOINT</div>
+  <div class="sub">HUNTER GOGGLE &middot; CLEAR HOOD &middot; LIVE OPTICS</div></div>
 
-  <div id="housing">
+  <div id="housingwrap"><div id="housing">
     <div class="eye" id="eyeL"><video id="vidL" autoplay playsinline muted></video></div>
     <div class="eye" id="eyeR"><video id="vidR" autoplay playsinline muted></video></div>
     <div id="feedstate">FEED NOT PULLED YET<br>Press PULL ARVR PERMISSION. Your browser asks. You allow. The live feed fills the viewer.</div>
@@ -111,8 +170,9 @@
     <div class="hud" id="hudL">HEADING NO MEASURE<br>MODE DAY OPTICS</div>
     <div class="hud" id="hudR">SIGNAL NO MEASURE<br>ARVR NO MEASURE</div>
     <div class="hud" id="hudB">FEED STANDBY</div>
-  </div>
+  </div></div>
 
+  <div class="deck"><div class="ctlplate">
   <div class="row"><button id="pull">PULL ARVR PERMISSION</button></div>
   <div class="row">
     <button id="cardboard">CARDBOARD: OFF</button>
@@ -132,7 +192,10 @@
     <div class="slider"><label for="velocity">PULSE VELOCITY <span id="velval">1.0x</span></label>
       <input type="range" id="velocity" min="0" max="300" value="100"></div>
   </div>
+  </div></div>
+</div>
 
+<details class="talk"><summary>INLINE CHAT &middot; COMPACT SEAT</summary><div class="talkbody">
   <div class="step">
     <div class="label">INLINE CHAT &middot; COMPACT SEAT</div>
     <div id="log">Terminal seated. Nothing leaves this page: feed, pictographs, and chat stay on your device.</div>
@@ -142,7 +205,9 @@
       <button id="chatsend">SEND</button>
     </div>
   </div>
+</div></details>
 
+<details class="talk"><summary>FOR THE TRUE HEADS — BUILD YOUR OWN KIT</summary><div class="talkbody">
   <div class="step notes">
     <h2>FOR THE TRUE HEADS — BUILD YOUR OWN KIT</h2>
     <p>This page is a terminal endpoint. One link, no install. The browser pulls the
@@ -195,8 +260,8 @@
       <li>The feed never uploads. Your optics are yours.</li>
     </ul>
   </div>
-  <div class="foot">ARCTIC FOX ARVR TERMINAL &middot; APEX AIR SOLUTIONS &middot; FEED STAYS ON YOUR DEVICE</div>
-</div>
+</div></details>
+<div class="foot">ARCTIC FOX ARVR TERMINAL &middot; APEX AIR SOLUTIONS &middot; FEED STAYS ON YOUR DEVICE</div>
 
 <script>
 "use strict";
