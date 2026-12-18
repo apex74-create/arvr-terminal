@@ -1,0 +1,155 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROCCO — Talk To Him</title>
+<style>
+*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;color:#f2ecd8;font-family:system-ui,sans-serif;overflow-wrap:break-word;background:
+ radial-gradient(ellipse 340px 150px at 12% 8%,#4a5230 0 55%,transparent 70%),
+ radial-gradient(ellipse 420px 190px at 88% 14%,#5c5636 0 52%,transparent 68%),
+ radial-gradient(ellipse 300px 220px at 78% 82%,#3d4a2a 0 55%,transparent 70%),
+ radial-gradient(ellipse 380px 170px at 8% 88%,#6b5d38 0 50%,transparent 66%),
+ radial-gradient(ellipse 260px 140px at 48% 42%,#454f2e 0 55%,transparent 70%),
+ linear-gradient(160deg,#20261a,#141810 55%,#0d100b);background-attachment:fixed;min-height:100vh}
+/* camouflage netting over everything, under the plates */
+.net{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.5;background:
+ repeating-linear-gradient(45deg,transparent 0 26px,#00000055 26px 28px),
+ repeating-linear-gradient(-45deg,transparent 0 26px,#00000055 26px 28px),
+ repeating-linear-gradient(45deg,transparent 0 26px,#8a945f33 27px 28px),
+ repeating-linear-gradient(-45deg,transparent 0 26px,#8a945f33 27px 28px)}
+.wrap{position:relative;z-index:2}
+/* drones on patrol */
+.drone{position:fixed;z-index:3;pointer-events:none;filter:drop-shadow(0 6px 8px #000c)}
+.drone svg{display:block;overflow:visible}
+.rotor{transform-origin:center;animation:spin .18s linear infinite}
+@keyframes spin{from{transform:scaleX(1)}50%{transform:scaleX(.25)}to{transform:scaleX(1)}}
+.d1{top:6%;left:4%;width:118px;animation:patrol1 26s ease-in-out infinite alternate}
+.d2{top:16%;right:5%;width:82px;animation:patrol2 34s ease-in-out infinite alternate}
+.d3{bottom:9%;left:7%;width:64px;opacity:.85;animation:patrol1 42s ease-in-out infinite alternate-reverse}
+@keyframes patrol1{from{transform:translate(0,0) rotate(-3deg)}50%{transform:translate(9vw,26px) rotate(2deg)}to{transform:translate(3vw,58px) rotate(-2deg)}}
+@keyframes patrol2{from{transform:translate(0,0) rotate(3deg)}50%{transform:translate(-8vw,40px) rotate(-2deg)}to{transform:translate(-2vw,84px) rotate(2deg)}}
+.bob{animation:bob 2.6s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(5px)}}
+.eye{animation:blink 3.2s steps(1) infinite}
+@keyframes blink{0%,72%{opacity:1}76%,84%{opacity:.15}88%,100%{opacity:1}}
+@media(max-width:760px){.d1{width:78px;top:2%;left:2%}.d2{width:56px;top:11%;right:2%}.d3{display:none}
+.wrap{padding:8px}.plate{padding:10px}h1{margin:4px 10px;font-size:26px}.sub{margin:0 10px 10px}
+.clear{margin:8px 0;padding:10px}button{padding:12px 14px;font-size:15px}textarea{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.drone,.bob,.rotor{animation:none}}
+video,canvas{width:100%;border-radius:8px;background:#000;display:block}
+.wrap{max-width:1100px;margin:auto;padding:14px}
+.plate{background:linear-gradient(160deg,#3a3d2c,#24261b);border:2px solid #6b6f52;border-radius:14px;padding:16px;position:relative;box-shadow:0 6px 24px #000a}
+.bolt{position:absolute;width:14px;height:14px;background:#c9a86a;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.b1{top:8px;left:8px}.b2{top:8px;right:8px}.b3{bottom:8px;left:8px}.b4{bottom:8px;right:8px}
+h1{margin:4px 24px;font-size:30px;letter-spacing:3px;color:#e8d9a8}
+.sub{margin:0 24px 12px;color:#c8c2a4;font-size:14px}
+.clear{background:#14160fcc;border:1px solid #8a8f6d;border-radius:10px;padding:14px;margin:10px 6px}
+#seat{font-size:13px;color:#ffd98a;min-height:18px}
+textarea{width:100%;min-height:84px;background:#0e100a;color:#fff;border:1px solid #8a8f6d;border-radius:8px;padding:12px;font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+button{background:#c9a86a;color:#17180f;border:0;border-radius:8px;padding:14px 20px;font-size:17px;font-weight:800;cursor:pointer}
+button.alt{background:#454a34;color:#f2ecd8;border:1px solid #8a8f6d}
+button:disabled{opacity:.45}
+button.listening{background:#b8432f;color:#fff}
+.chip{padding:8px 12px;font-size:13px}
+#micstate{font-size:13px;color:#c8c2a4;align-self:center}
+#answer{white-space:pre-wrap;font-size:19px;line-height:1.5;min-height:90px}
+#meta{color:#ffd98a;font-size:13px;margin-top:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+.grid>*{min-width:0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.hist{font-size:13px;border-top:1px solid #555a40;padding:9px 0;white-space:pre-wrap}
+.hist b{color:#e8d9a8}
+</style></head><body><div class="net"></div><div class="drone d1"><div class="bob"><svg viewBox="0 0 100 74" aria-hidden="true"><line x1="50" y1="34" x2="18" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0s"><ellipse cx="18" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0s"><ellipse cx="82" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="18" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0s"><ellipse cx="18" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0s"><ellipse cx="82" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><rect x="34" y="24" width="32" height="20" rx="7" fill="#3a3d2c" stroke="#8a8f6d" stroke-width="2"/><circle class="eye" cx="50" cy="34" r="5" fill="#ffb84d"/><path d="M42 46 L58 46 L70 74 L30 74 Z" fill="#ffd98a" opacity=".13"/></svg></div></div><div class="drone d2"><div class="bob"><svg viewBox="0 0 100 74" aria-hidden="true"><line x1="50" y1="34" x2="18" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.07s"><ellipse cx="18" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.07s"><ellipse cx="82" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="18" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.07s"><ellipse cx="18" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.07s"><ellipse cx="82" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><rect x="34" y="24" width="32" height="20" rx="7" fill="#3a3d2c" stroke="#8a8f6d" stroke-width="2"/><circle class="eye" cx="50" cy="34" r="5" fill="#ffb84d"/><path d="M42 46 L58 46 L70 74 L30 74 Z" fill="#ffd98a" opacity=".13"/></svg></div></div><div class="drone d3"><div class="bob"><svg viewBox="0 0 100 74" aria-hidden="true"><line x1="50" y1="34" x2="18" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.13s"><ellipse cx="18" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="16" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.13s"><ellipse cx="82" cy="12" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="16" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="18" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.13s"><ellipse cx="18" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="18" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><line x1="50" y1="34" x2="82" y2="52" stroke="#2c2f22" stroke-width="5"/><g class="rotor" style="animation-delay:0.13s"><ellipse cx="82" cy="48" rx="17" ry="3.4" fill="#c9c2a4" opacity=".75"/></g><circle cx="82" cy="52" r="5" fill="#454a34" stroke="#c9a86a"/><rect x="34" y="24" width="32" height="20" rx="7" fill="#3a3d2c" stroke="#8a8f6d" stroke-width="2"/><circle class="eye" cx="50" cy="34" r="5" fill="#ffb84d"/><path d="M42 46 L58 46 L70 74 L30 74 Z" fill="#ffd98a" opacity=".13"/></svg></div></div><div class="wrap"><div class="plate">
+<span class="bolt b1"></span><span class="bolt b2"></span><span class="bolt b3"></span><span class="bolt b4"></span>
+<h1>ROCCO</h1><p class="sub">CAMO-NET PORTAL · drones on patrol · survival library baby. He quotes the shelf with its citation, or says NO MEASURE. He does not invent.</p>
+<div class="clear"><div id="seat">SEAT: checking…</div></div>
+<div class="grid"><div>
+<div class="clear"><b>PORTAL OPTICS — PICTURE + OUTLINE</b>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="outline" width="640" height="360" style="display:none"></canvas>
+<div class="row"><button id="camgo" class="alt">📷 OPEN CAMERA</button>
+<button id="snap" class="alt" disabled>TAKE PICTURE</button>
+<button id="outl" class="alt" disabled>OUTLINE</button></div>
+<div id="camstate" style="font-size:13px;color:#c8c2a4;margin-top:8px">Camera: not asked yet. Picture stays on this face.
+Schematic shelf: NEXT TEACHING SHELF — advanced mechanical engineering schematics NOT trained yet, NO MEASURE. Rocco's seat today is the survival library text.</div>
+</div>
+<div class="clear">
+<textarea id="ask" placeholder="Ask him plain. Example: He is bleeding bad from the leg and direct pressure is not stopping it. What now?"></textarea>
+<div class="row">
+<button id="go">ASK ROCCO</button>
+<button id="mic" class="alt">🎙 TALK</button>
+<span id="micstate">Mic: not asked yet. Typed ask always works.</span>
+</div>
+<div class="row">
+<button class="alt chip" data-q="He is bleeding bad from the leg and direct pressure is not stopping it. What now?">BLEEDING</button>
+<button class="alt chip" data-q="Water purification procedure, with citation.">WATER</button>
+<button class="alt chip" data-q="Hypothermia treatment steps, with citation.">HYPOTHERMIA</button>
+<button class="alt chip" data-q="Morphine dosage from the survival manuals.">MORPHINE</button>
+</div></div>
+<div class="clear"><div id="answer">Plate is empty. Ask him.</div><div id="meta"></div></div>
+</div>
+<div class="clear"><b>HISTORY RAIL</b><div id="history"></div></div>
+</div></div></div>
+<script>
+const $=id=>document.getElementById(id), hist=[];
+const LOCAL=['127.0.0.1','localhost'].includes(location.hostname);
+async function seat(){if(!LOCAL){$('seat').textContent='PORTAL FACE LIVE on this door · ROCCO SEAT: VM adapter-P9 — inference door not hung yet, NO MEASURE here, no fake answers. Mic/camera/outline work on this HTTPS face; typed ask held until seat door hangs.';return}
+try{let r=await fetch('/api/status'),d=await r.json();
+$('seat').textContent='SEAT: '+d.seat+' · '+d.state+(d.queue?' · QUEUE '+d.queue:'');
+}catch(e){$('seat').textContent='SEAT: NO MEASURE — server not answering. Typed plate held.'}}
+seat();setInterval(seat,5000);
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('ask').value=b.dataset.q;$('ask').focus()});
+async function ask(){
+ const q=$('ask').value.trim(); if(!q)return;
+ if(!LOCAL){$('answer').textContent='NO MEASURE — portal face is live, Rocco\'s inference seat door is not hung yet. Your ask is held on this face, not answered by invention: '+q;$('meta').textContent='seat: VM adapter-P9 · door owed';return}
+ $('go').disabled=true;$('answer').textContent='Rocco is reaching into the big refrigerator…';$('meta').textContent='';
+ const t0=performance.now();
+ try{let r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ask:q})});
+  let d=await r.json();
+  $('answer').textContent=d.output||('NO MEASURE — '+(d.error||'no answer returned'));
+  $('meta').textContent=(d.seconds!=null?d.seconds+'s · ':'')+(d.tokens!=null?d.tokens+' tokens · ':'')+(d.seat||'');
+  hist.unshift({q,a:$('answer').textContent,m:$('meta').textContent});
+  $('history').innerHTML=hist.map(h=>'<div class="hist"><b>'+h.q.replace(/</g,'&lt;')+'</b>\n'+h.a.replace(/</g,'&lt;')+'\n'+h.m+'</div>').join('');
+ }catch(e){$('answer').textContent='NO MEASURE — pipe failed plain: '+e.message}
+ $('go').disabled=false;seat();
+}
+$('go').onclick=ask;
+$('ask').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))ask()});
+// Microphone: voice ask in, plain permission state, typed fallback always.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){$('micstate').textContent='Mic: NO MEASURE — this browser carries no speech recognition. Type the ask.';$('mic').disabled=true;}
+else{
+ const rec=new SR();rec.lang='en-US';rec.interimResults=true;let listening=false;
+ rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript;$('ask').value=s;
+   $('micstate').textContent='Mic: hearing you… tap TALK again to stop, then ASK ROCCO.'};
+ rec.onerror=e=>{listening=false;$('mic').classList.remove('listening');$('mic').textContent='🎙 TALK';
+   $('micstate').textContent='Mic: '+(e.error==='not-allowed'?'permission denied plain — type the ask, typed fallback stands.':'NO MEASURE — '+e.error+'. Type the ask.')};
+ rec.onend=()=>{listening=false;$('mic').classList.remove('listening');$('mic').textContent='🎙 TALK';
+   if($('ask').value.trim())$('micstate').textContent='Mic: heard. Press ASK ROCCO.'};
+ $('mic').onclick=()=>{if(listening){rec.stop();return}
+   try{rec.start();listening=true;$('mic').classList.add('listening');$('mic').textContent='■ STOP';
+   $('micstate').textContent='Mic: asking permission / listening… speak plain.'}
+   catch(e){$('micstate').textContent='Mic: NO MEASURE — '+e.message+'. Type the ask.'}};
+}
+// Portal optics: camera picture + outline overlay. Schematic understanding
+// is the next teaching shelf, named plain, not claimed trained.
+let stream=null;
+$('camgo').onclick=async()=>{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  $('camstate').textContent='Camera: NO MEASURE — no camera seat in this browser (needs HTTPS door). Typed/voice ask stands.';return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+  $('cam').srcObject=stream;$('snap').disabled=false;$('outl').disabled=false;
+  $('camstate').textContent='Camera: LIVE. Take a picture, then OUTLINE. Schematic shelf not trained yet — NO MEASURE on engineering read.';}
+ catch(e){$('camstate').textContent='Camera: '+(e.name==='NotAllowedError'?'permission denied plain.':'NO MEASURE — '+e.message)+' Typed/voice ask stands.'}};
+function grab(){const v=$('cam'),c=$('outline');if(!v.videoWidth)return false;
+ c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext('2d').drawImage(v,0,0);c.style.display='block';return true}
+$('snap').onclick=()=>{if(grab())$('camstate').textContent='Picture taken, held on face. OUTLINE draws the edges. Ask Rocco in words — picture read is next shelf, NO MEASURE today.'};
+$('outl').onclick=()=>{if(!grab())return;const c=$('outline'),x=c.getContext('2d');
+ const w=c.width,h=c.height,src=x.getImageData(0,0,w,h),out=x.createImageData(w,h);
+ const g=i=>0.3*src.data[i]+0.59*src.data[i+1]+0.11*src.data[i+2];
+ for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){const p=(j*w+i)*4;
+  const gx=g(p+4)-g(p-4),gy=g(p+w*4)-g(p-w*4),m=Math.min(255,Math.abs(gx)+Math.abs(gy));
+  out.data[p]=m;out.data[p+1]=m*0.85;out.data[p+2]=m*0.4;out.data[p+3]=255}
+ x.putImageData(out,0,0);
+ $('camstate').textContent='Outline drawn — edges only, portal style. Schematic understanding: next teaching shelf, not trained, NO MEASURE.'};
+</script></body></html>
