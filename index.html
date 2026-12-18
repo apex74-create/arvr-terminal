@@ -183,6 +183,7 @@
     <button id="capture">CAPTURE PICTOGRAPH</button>
     <button id="sendpic">SEND PICTOGRAPH</button>
     <button id="flip">FLIP CAMERA</button>
+    <button id="vibbtn" class="on">VIBRATE: ON</button>
   </div>
 
   <div class="row">
@@ -574,7 +575,46 @@ function drawRings(cx, cy, R, t) {
   rctx.fillText("YOU", ox, oy + core * 2.2 + 11);
   rctx.shadowBlur = 0;
 }
+
+/* INERTIAL CENTRE LINE — relative, not exact: artifact fox hunt.
+   Trail of his movement off centre; vibration rides signal proximity. */
+var vibOn = true, trail = [], lastVib = 0;
+$("vibbtn").addEventListener("click", function () {
+  vibOn = !vibOn;
+  this.textContent = "VIBRATE: " + (vibOn ? "ON" : "OFF");
+  this.className = vibOn ? "on" : "";
+  if (vibOn && navigator.vibrate) navigator.vibrate(60);
+  log("Vibration " + (vibOn ? "ON — fox-hunt proximity buzz." : "OFF."));
+});
+function inertialStep(t) {
+  var m = sup.motion === null ? 0 : Math.max(0, sup.motion - 9.8);
+  trail.push({ x: lookX * 0.9, y: lookY * 0.7 + m * 0.03, t: t });
+  while (trail.length && t - trail[0].t > 2600) trail.shift();
+  if (vibOn && stream && navigator.vibrate && sup.downlink) {
+    var prox = Math.max(.15, Math.min(1, sup.downlink / 10));
+    var gap = 1400 - prox * 1100;              /* stronger signal, faster buzz */
+    if (t - lastVib > gap) { lastVib = t; navigator.vibrate(25 + prox * 70); }
+  }
+}
+function drawCentreLine(cx, cy, R) {
+  if (trail.length < 2) return;
+  rctx.beginPath();
+  for (var i = 0; i < trail.length; i++) {
+    var px = cx + trail[i].x * R, py = cy + trail[i].y * R * 0.82;
+    if (i === 0) rctx.moveTo(px, py); else rctx.lineTo(px, py);
+  }
+  rctx.strokeStyle = "rgba(255,230,170,.9)"; rctx.lineWidth = 2.6; rctx.stroke();
+  var last = trail[trail.length - 1];
+  rctx.fillStyle = "rgba(255,230,170,.95)";
+  rctx.beginPath();
+  rctx.arc(cx + last.x * R, cy + last.y * R * 0.82, 4, 0, Math.PI * 2); rctx.fill();
+  rctx.font = "700 10px Consolas, monospace"; rctx.textAlign = "center";
+  rctx.shadowColor = "#000"; rctx.shadowBlur = 4;
+  rctx.fillText("INERTIAL · RELATIVE", cx + last.x * R, cy + last.y * R * 0.82 - 12);
+  rctx.shadowBlur = 0;
+}
 function ringsFrame(t) {
+  inertialStep(t);
   requestAnimationFrame(ringsFrame);
   if (!ringsOn) return;
   var housing = $("housing"), W = housing.clientWidth, H = housing.clientHeight;
@@ -587,6 +627,7 @@ function ringsFrame(t) {
     drawRings(W * 0.75, H * 0.5, Math.min(W * 0.24, H * 0.46), t);
   } else {
     drawRings(W * 0.5, H * 0.5, Math.min(W * 0.42, H * 0.47), t);
+    drawCentreLine(W * 0.5, H * 0.5, Math.min(W * 0.42, H * 0.47));
   }
 }
 requestAnimationFrame(ringsFrame);
