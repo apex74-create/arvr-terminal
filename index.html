@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arctic Fox ARVR Terminal</title>
+<meta name="description" content="Web ARVR terminal endpoint. Pull the camera permission, live feed in the viewer, HUD overlay, Cardboard split. Build your own kit.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #141612; color: #e8e4d8; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { padding: 10px; max-width: 1100px; margin: 0 auto; overflow-x: hidden; }
+  img, video, canvas { max-width: 100%; }
+  .plate { width: 100%; position: relative; border: 3px solid #4a4d45; border-radius: 14px;
+    background: linear-gradient(160deg, #2c2f28, #1d201b 60%, #262922);
+    box-shadow: inset 0 0 0 2px #101210, inset 0 2px 0 #5a5e54, 0 6px 18px rgba(0,0,0,.6);
+    padding: 14px; }
+  .bolt { position: absolute; width: 14px; height: 14px; background: #6b6f63;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .bolt.tl { top: 6px; left: 6px; } .bolt.tr { top: 6px; right: 6px; }
+  .bolt.bl { bottom: 6px; left: 6px; } .bolt.br { bottom: 6px; right: 6px; }
+  .step { border: 2px solid #3c3f38; border-radius: 10px; background: #22251f;
+    box-shadow: inset 0 1px 0 #4c5047; padding: 10px; margin-top: 10px; }
+  h1 { overflow-wrap: break-word; font-size: clamp(17px, 3.4vw, 26px); letter-spacing: 2px; text-align: center;
+    color: #d8c9a3; text-shadow: 0 2px 0 #000; }
+  .sub { overflow-wrap: break-word; text-align: center; color: #a9b39a; font-size: 13px; letter-spacing: 1px; margin-top: 3px; }
+  #housing { position: relative; margin-top: 12px; border: 4px solid #565a4e; border-radius: 18px;
+    background: #0a0c0a; overflow: hidden; aspect-ratio: 16 / 9; max-height: 62vh; width: 100%; }
+  .eye { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+  #eyeL { left: 0; right: 0; }
+  #eyeR { display: none; }
+  body.cardboard #eyeL { left: 0; right: 50%; }
+  body.cardboard #eyeR { display: block; left: 50%; right: 0; }
+  #divider { display: none; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px;
+    margin-left: -2px; background: #000; z-index: 6; }
+  body.cardboard #divider { display: block; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0a0c0a; }
+  video.ir { filter: sepia(1) hue-rotate(-18deg) saturate(3.2) contrast(1.25) brightness(1.05); }
+  video.outline { filter: grayscale(1) invert(1) contrast(2.4) brightness(1.1); }
+  #hood { position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 14px;
+    background: linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 28%,
+      rgba(255,255,255,0) 72%, rgba(255,255,255,.06) 100%);
+    box-shadow: inset 0 0 0 2px rgba(216,201,163,.35), inset 0 0 34px rgba(0,0,0,.35); }
+  #pulse { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; z-index: 4;
+    margin: -60px 0 0 -60px; border: 2px solid rgba(150,220,170,.75); border-radius: 50%;
+    pointer-events: none; opacity: 0; }
+  #pulse.live { animation: pulse 2.2s ease-out infinite; }
+  @keyframes pulse { 0% { transform: scale(.55); opacity: .85; }
+    70% { transform: scale(1.5); opacity: 0; } 100% { transform: scale(1.5); opacity: 0; } }
+  .reticle { position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; z-index: 4;
+    margin: -37px 0 0 -37px; border: 2px solid rgba(170,230,255,.8); border-radius: 50%;
+    pointer-events: none; }
+  .reticle::before, .reticle::after { content: ""; position: absolute; background: rgba(170,230,255,.8); }
+  .reticle::before { left: 50%; top: -14px; width: 2px; height: 102px; margin-left: -1px; }
+  .reticle::after { top: 50%; left: -14px; height: 2px; width: 102px; margin-top: -1px; }
+  .hud { position: absolute; z-index: 7; font-family: Consolas, monospace; font-size: 12px;
+    color: #b7f0c2; text-shadow: 0 1px 2px #000; pointer-events: none; line-height: 1.55; }
+  #hudL { left: 12px; top: 10px; } #hudR { right: 12px; top: 10px; text-align: right; }
+  #hudB { left: 12px; bottom: 10px; color: #d8c9a3; }
+  body.hudoff .hud { display: none; }
+  #feedstate { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center;
+    justify-content: center; text-align: center; padding: 20px; color: #a9b39a;
+    font-size: clamp(14px, 2.6vw, 19px); letter-spacing: 1px; }
+  .row { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; min-height: 52px; border-radius: 10px; cursor: pointer;
+    border: 2px solid #6b6f63; background: linear-gradient(180deg, #4c5044, #33362e);
+    color: #f0ead8; font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    box-shadow: inset 0 1px 0 #7d8172, 0 3px 0 #101210; }
+  button:active { transform: translateY(2px); }
+  button.on { background: linear-gradient(180deg, #7a6a3f, #57492a); border-color: #d8c9a3; }
+  #pull { flex-basis: 100%; min-height: 64px; font-size: clamp(17px, 3.4vw, 22px);
+    background: linear-gradient(180deg, #5d7247, #3d4f2e); border-color: #b7f0c2; }
+  #pull.live { background: linear-gradient(180deg, #7a4a3f, #57302a); border-color: #f0b7a3; }
+  .label { color: #d8c9a3; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
+  #log { font-family: Consolas, monospace; font-size: 13px; line-height: 1.6; max-height: 170px;
+    overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  #strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  #strip figure { width: 118px; } #strip img { width: 100%; border: 2px solid #d8c9a3; border-radius: 6px; }
+  #strip figcaption { font-size: 11px; color: #a9b39a; text-align: center; }
+  .chatrow { display: flex; gap: 8px; margin-top: 8px; }
+  input[type=text] { flex: 1; min-width: 0; min-height: 48px; border-radius: 8px; padding: 0 12px;
+    border: 2px solid #565a4e; background: #141612; color: #f0ead8; font-size: 16px; }
+  .chatrow button { flex: 0 0 96px; }
+  .notes { font-size: 15px; line-height: 1.65; color: #ddd8c8; }
+  .notes h2 { color: #d8c9a3; font-size: 18px; letter-spacing: 1px; margin: 14px 0 6px; }
+  .notes li { margin-left: 20px; margin-bottom: 5px; }
+  .notes code { background: #141612; border: 1px solid #3c3f38; border-radius: 4px;
+    padding: 1px 6px; font-size: 13px; color: #b7f0c2; }
+  #rings { position: absolute; inset: 0; z-index: 4; pointer-events: none; width: 100%; height: 100%; }
+  .slider { flex: 1 1 0; min-width: 0; background: #22251f; border: 2px solid #3c3f38;
+    border-radius: 10px; padding: 8px 10px; }
+  .slider label { display: block; color: #d8c9a3; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
+  .slider input[type=range] { width: 100%; min-height: 36px; accent-color: #b7f0c2; }
+  .foot { text-align: center; color: #7d8474; font-size: 12px; margin-top: 12px; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div class="plate">
+  <div class="bolt tl"></div><div class="bolt tr"></div><div class="bolt bl"></div><div class="bolt br"></div>
+  <h1>ARCTIC FOX ARVR TERMINAL</h1>
+  <div class="sub">HUNTER BINOCULAR &middot; CLEAR HOOD &middot; LIVE OPTICS &middot; WEB TERMINAL ENDPOINT</div>
+
+  <div id="housing">
+    <div class="eye" id="eyeL"><video id="vidL" autoplay playsinline muted></video></div>
+    <div class="eye" id="eyeR"><video id="vidR" autoplay playsinline muted></video></div>
+    <div id="feedstate">FEED NOT PULLED YET<br>Press PULL ARVR PERMISSION. Your browser asks. You allow. The live feed fills the viewer.</div>
+    <canvas id="rings"></canvas>
+    <div id="pulse"></div>
+    <div class="reticle"></div>
+    <div id="hood"></div>
+    <div id="divider"></div>
+    <div class="hud" id="hudL">HEADING NO MEASURE<br>MODE DAY OPTICS</div>
+    <div class="hud" id="hudR">SIGNAL NO MEASURE<br>ARVR NO MEASURE</div>
+    <div class="hud" id="hudB">FEED STANDBY</div>
+  </div>
+
+  <div class="row"><button id="pull">PULL ARVR PERMISSION</button></div>
+  <div class="row">
+    <button id="cardboard">CARDBOARD: OFF</button>
+    <button id="hudbtn" class="on">SCOPE HUD: ON</button>
+    <button id="mode">DAY OPTICS</button>
+  </div>
+  <div class="row">
+    <button id="capture">CAPTURE PICTOGRAPH</button>
+    <button id="sendpic">SEND PICTOGRAPH</button>
+    <button id="flip">FLIP CAMERA</button>
+  </div>
+
+  <div class="row">
+    <button id="ringsbtn" class="on">SIGNAL RINGS: ON</button>
+    <div class="slider"><label for="speed">RING SPEED <span id="speedval">1.0x</span></label>
+      <input type="range" id="speed" min="0" max="300" value="100"></div>
+    <div class="slider"><label for="velocity">PULSE VELOCITY <span id="velval">1.0x</span></label>
+      <input type="range" id="velocity" min="0" max="300" value="100"></div>
+  </div>
+
+  <div class="step">
+    <div class="label">INLINE CHAT &middot; COMPACT SEAT</div>
+    <div id="log">Terminal seated. Nothing leaves this page: feed, pictographs, and chat stay on your device.</div>
+    <div id="strip"></div>
+    <div class="chatrow">
+      <input type="text" id="chatin" placeholder="inline chat — type, or SEND PICTOGRAPH" autocomplete="off">
+      <button id="chatsend">SEND</button>
+    </div>
+  </div>
+
+  <div class="step notes">
+    <h2>FOR THE TRUE HEADS — BUILD YOUR OWN KIT</h2>
+    <p>This page is a terminal endpoint. One link, no install. The browser pulls the
+    permission, the camera feed fills the viewer, the HUD rides over it, and Cardboard
+    split puts one eye on each side for a phone viewer. Everything below is plain so
+    you can build your own kit around it.</p>
+    <h2>THE KIT</h2>
+    <ul>
+      <li>A phone with a rear camera and a modern browser. That is the whole computer.</li>
+      <li>A Cardboard-style phone viewer for the split-eye mode. Any viewer that holds
+      your phone flat and level works.</li>
+      <li>Optional: a head strap or chest mount, a power bank for long runs, and a
+      second phone or tablet as the chat seat.</li>
+    </ul>
+    <h2>HOW THE PERMISSION PULL WORKS</h2>
+    <ul>
+      <li>Press <b>PULL ARVR PERMISSION</b>. The page asks the browser for the camera
+      with <code>getUserMedia</code>, rear camera first, and for motion/heading where
+      the device offers it.</li>
+      <li>Camera permission only works on a secure page (HTTPS). If this link ever
+      opens without the lock, the feed cannot pull — that is the browser's rule, and
+      the page says so in plain words instead of faking a feed.</li>
+      <li>WebXR is checked and reported on the HUD. Where the browser carries it, the
+      HUD says so; where it does not, the HUD reads NO MEASURE and the camera feed
+      still runs. No invented readings, ever.</li>
+      <li>Denied permission is a plain state, not a dead page: allow camera in the
+      browser's site settings, press the button again.</li>
+    </ul>
+    <h2>RUNNING THE OPTICS</h2>
+    <ul>
+      <li><b>CARDBOARD</b> splits the feed into two eyes. Drop the phone in the viewer.</li>
+      <li><b>SCOPE HUD</b> clicks the overlay away or leaves it running over the feed.</li>
+      <li><b>DAY / IR PICTOGRAPH / OUTLINE</b> cycles the picture treatment. IR and
+      outline are picture processing on the live feed, labeled as such — not a thermal
+      sensor, and the page never claims one.</li>
+      <li><b>CAPTURE</b> takes a pictograph off the live feed. <b>SEND PICTOGRAPH</b>
+      drops it into the inline chat seat. Tap a pictograph to save it.</li>
+      <li><b>SIGNAL RINGS</b> hangs the wobbly 3D signal rings in space over the live
+      feed — Tremmen Ball lineage. Hold the scope up and look around: heading moves
+      the rings against the world. <b>RING SPEED</b> and <b>PULSE VELOCITY</b> are
+      yours to set. The rings are the display engine, not a measurement; measured
+      readings stay on the HUD, labeled.</li>
+      <li>Heading, signal, and battery read live where the device answers, and read
+      NO MEASURE where it does not.</li>
+    </ul>
+    <h2>BUILD OUT FROM HERE</h2>
+    <ul>
+      <li>Mount the phone, keep the rear camera clear, run Cardboard split, HUD on.</li>
+      <li>Pair it with a radio or a second device for voice; this seat carries the eyes.</li>
+      <li>The feed never uploads. Your optics are yours.</li>
+    </ul>
+  </div>
+  <div class="foot">ARCTIC FOX ARVR TERMINAL &middot; APEX AIR SOLUTIONS &middot; FEED STAYS ON YOUR DEVICE</div>
+</div>
+
+<script>
+"use strict";
+var stream = null, facing = "environment", modeIdx = 0, picCount = 0, lastPic = null;
+var modes = ["DAY OPTICS", "IR PICTOGRAPH", "OUTLINE OPTICS"];
+var modeClass = ["", "ir", "outline"];
+var $ = function (id) { return document.getElementById(id); };
+var logEl = $("log");
+function log(line) { logEl.textContent += "\n" + line; logEl.scrollTop = logEl.scrollHeight; }
+function hud() {
+  var now = new Date();
+  var hh = ("0" + now.getHours()).slice(-2), mm = ("0" + now.getMinutes()).slice(-2),
+      ss = ("0" + now.getSeconds()).slice(-2);
+  $("hudB").textContent = (stream ? "FEED LIVE" : "FEED STANDBY") + " · " + hh + ":" + mm + ":" + ss +
+    " · MODE " + modes[modeIdx];
+}
+setInterval(hud, 1000); hud();
+function signalHud(xrText) {
+  var c = navigator.connection, sig = "SIGNAL NO MEASURE";
+  if (c && c.effectiveType) {
+    sig = "SIGNAL " + c.effectiveType.toUpperCase() + (c.downlink ? " · " + c.downlink + " Mb/s" : "");
+  }
+  $("hudR").innerHTML = sig + "<br>" + xrText;
+}
+var xrText = "ARVR NO MEASURE";
+if (navigator.xr && navigator.xr.isSessionSupported) {
+  Promise.all([
+    navigator.xr.isSessionSupported("immersive-ar").catch(function () { return false; }),
+    navigator.xr.isSessionSupported("immersive-vr").catch(function () { return false; })
+  ]).then(function (r) {
+    xrText = "ARVR " + (r[0] ? "AR READY" : r[1] ? "VR READY" : "NOT CARRIED");
+    signalHud(xrText);
+  });
+} else { signalHud(xrText); }
+if (navigator.connection && navigator.connection.addEventListener) {
+  navigator.connection.addEventListener("change", function () { signalHud(xrText); });
+}
+if (navigator.getBattery) {
+  navigator.getBattery().then(function (b) {
+    function show() { log("Battery " + Math.round(b.level * 100) + "%" + (b.charging ? " charging" : "")); }
+    show(); b.addEventListener("levelchange", show);
+  }).catch(function () {});
+}
+function headingHud(deg) {
+  $("hudL").innerHTML = (deg === null ? "HEADING NO MEASURE" :
+    "HEADING " + ("00" + Math.round(deg)).slice(-3) + "°") + "<br>MODE " + modes[modeIdx];
+}
+function watchHeading() {
+  window.addEventListener("deviceorientationabsolute", function (e) {
+    if (e.alpha !== null) headingHud((360 - e.alpha) % 360);
+  });
+  window.addEventListener("deviceorientation", function (e) {
+    if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
+      headingHud(e.webkitCompassHeading);
+    }
+  });
+}
+function stopFeed() {
+  if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  $("vidL").srcObject = null; $("vidR").srcObject = null;
+  $("pulse").className = "";
+  $("pull").textContent = "PULL ARVR PERMISSION";
+  $("pull").className = "";
+  $("feedstate").style.display = "flex";
+  $("feedstate").innerHTML = "FEED STOPPED<br>Press PULL ARVR PERMISSION to run it again.";
+  hud();
+}
+function pullPermission() {
+  if (stream) { stopFeed(); log("Feed stopped by operator."); return; }
+  if (!window.isSecureContext) {
+    $("feedstate").innerHTML = "NO SECURE CONTEXT<br>Camera permission needs the HTTPS lock. Open this terminal over https and press again.";
+    log("NO MEASURE: page is not a secure context, camera cannot pull.");
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("feedstate").innerHTML = "CAMERA NO MEASURE<br>This browser does not carry getUserMedia. Try a current Chrome, Edge, Firefox, or Safari.";
+    log("NO MEASURE: getUserMedia not carried by this browser.");
+    return;
+  }
+  $("feedstate").innerHTML = "PERMISSION PULLING<br>Allow the camera when your browser asks.";
+  var motionPull = Promise.resolve();
+  if (typeof DeviceOrientationEvent !== "undefined" &&
+      typeof DeviceOrientationEvent.requestPermission === "function") {
+    motionPull = DeviceOrientationEvent.requestPermission().catch(function () { return "denied"; });
+  }
+  motionPull.then(function () {
+    watchHeading();
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+  }).then(function (s) {
+    stream = s;
+    $("vidL").srcObject = s; $("vidR").srcObject = s;
+    $("feedstate").style.display = "none";
+    $("pulse").className = "live";
+    $("pull").textContent = "FEED LIVE — PRESS TO STOP";
+    $("pull").className = "live";
+    var track = s.getVideoTracks()[0];
+    var st = track && track.getSettings ? track.getSettings() : {};
+    log("FEED LIVE · " + (track ? track.label || "camera" : "camera") +
+      (st.width ? " · " + st.width + "x" + st.height : "") + " · facing " + facing);
+    hud();
+  }).catch(function (err) {
+    $("feedstate").style.display = "flex";
+    $("feedstate").innerHTML = "PERMISSION NOT GRANTED<br>" +
+      (err && err.name === "NotAllowedError"
+        ? "Camera was denied. Allow camera in this site's browser settings, then press PULL again."
+        : "Camera did not answer (" + (err && err.name ? err.name : "unknown") + "). Check the camera is free, then press PULL again.");
+    log("NO MEASURE: camera pull failed — " + (err && err.name ? err.name : "unknown"));
+  });
+}
+$("pull").addEventListener("click", pullPermission);
+$("cardboard").addEventListener("click", function () {
+  var on = document.body.classList.toggle("cardboard");
+  this.textContent = "CARDBOARD: " + (on ? "ON" : "OFF");
+  this.className = on ? "on" : "";
+  log("Cardboard split " + (on ? "ON — phone in the viewer." : "OFF."));
+});
+$("hudbtn").addEventListener("click", function () {
+  var off = document.body.classList.toggle("hudoff");
+  this.textContent = "SCOPE HUD: " + (off ? "OFF" : "ON");
+  this.className = off ? "" : "on";
+});
+$("mode").addEventListener("click", function () {
+  modeIdx = (modeIdx + 1) % modes.length;
+  $("vidL").className = modeClass[modeIdx];
+  $("vidR").className = modeClass[modeIdx];
+  this.textContent = modes[modeIdx];
+  headingHud(null); hud();
+  log("Optics mode " + modes[modeIdx] +
+    (modeIdx ? " (picture processing on the live feed, not a thermal sensor)." : "."));
+});
+$("flip").addEventListener("click", function () {
+  facing = facing === "environment" ? "user" : "environment";
+  log("Camera facing set to " + facing + ".");
+  if (stream) { stopFeed(); pullPermission(); }
+});
+$("capture").addEventListener("click", function () {
+  var v = $("vidL");
+  if (!stream || !v.videoWidth) { log("NO MEASURE: no live feed to capture. Pull permission first."); return; }
+  var c = document.createElement("canvas");
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  var ctx = c.getContext("2d");
+  if (modeIdx === 1) ctx.filter = "sepia(1) saturate(3.2) contrast(1.25)";
+  if (modeIdx === 2) ctx.filter = "grayscale(1) invert(1) contrast(2.4)";
+  ctx.drawImage(v, 0, 0);
+  picCount += 1;
+  lastPic = { n: picCount, mode: modes[modeIdx] };
+  var fig = document.createElement("figure");
+  var a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = "arctic-fox-pictograph-" + picCount + ".png";
+  var img = document.createElement("img");
+  img.src = a.href; img.alt = "Pictograph " + picCount;
+  a.appendChild(img); fig.appendChild(a);
+  var cap = document.createElement("figcaption");
+  cap.textContent = "#" + picCount + " " + modes[modeIdx];
+  fig.appendChild(cap);
+  $("strip").appendChild(fig);
+  log("PICTOGRAPH #" + picCount + " captured · " + modes[modeIdx] + " · tap it to save.");
+});
+$("sendpic").addEventListener("click", function () {
+  if (!lastPic) { log("No pictograph yet. CAPTURE first, then SEND."); return; }
+  log("YOU → pictograph #" + lastPic.n + " sent inline (" + lastPic.mode + ")");
+});
+function sendChat() {
+  var t = $("chatin").value.trim();
+  if (!t) return;
+  log("YOU → " + t);
+  $("chatin").value = "";
+}
+$("chatsend").addEventListener("click", sendChat);
+$("chatin").addEventListener("keydown", function (e) { if (e.key === "Enter") sendChat(); });
+
+/* Wobbly signal rings — 3D engine hung in space over the live feed.
+   Tremmen Ball lineage. Display engine only: measured readings live on the HUD. */
+var ringsOn = true, ringSpeed = 1, pulseVel = 1, lookX = 0, lookY = 0, headingDeg = null;
+var ringsCanvas = $("rings"), rctx = ringsCanvas.getContext("2d");
+$("speed").addEventListener("input", function () {
+  ringSpeed = this.value / 100;
+  $("speedval").textContent = ringSpeed.toFixed(1) + "x";
+});
+$("velocity").addEventListener("input", function () {
+  pulseVel = this.value / 100;
+  $("velval").textContent = pulseVel.toFixed(1) + "x";
+});
+$("ringsbtn").addEventListener("click", function () {
+  ringsOn = !ringsOn;
+  this.textContent = "SIGNAL RINGS: " + (ringsOn ? "ON" : "OFF");
+  this.className = ringsOn ? "on" : "";
+  if (!ringsOn) rctx.clearRect(0, 0, ringsCanvas.width, ringsCanvas.height);
+  log("Signal rings " + (ringsOn ? "ON — hung in space over the feed." : "OFF."));
+});
+window.addEventListener("deviceorientation", function (e) {
+  if (e.gamma !== null) lookX = Math.max(-1, Math.min(1, e.gamma / 45));
+  if (e.beta !== null) lookY = Math.max(-1, Math.min(1, (e.beta - 60) / 45));
+});
+function drawRings(cx, cy, R, t) {
+  var tilt = 0.42 + lookY * 0.18;              /* ring plane tilt, look moves it */
+  var sway = lookX * R * 0.35;                 /* parallax against the world */
+  for (var i = 0; i < 7; i++) {
+    var phase = (t * 0.00045 * pulseVel + i / 7) % 1;   /* pulse travelling outward */
+    var rr = R * (0.16 + phase * 0.95);
+    var alpha = (1 - phase) * 0.85;
+    var wob = t * 0.0016 * ringSpeed + i * 1.7;          /* wobble clock */
+    rctx.beginPath();
+    for (var a = 0; a <= 64; a++) {
+      var th = a / 64 * Math.PI * 2;
+      var w = 1 + 0.055 * Math.sin(th * 3 + wob) + 0.035 * Math.sin(th * 5 - wob * 1.4);
+      var x = cx + sway * (1 - phase * 0.6) + Math.cos(th) * rr * w;
+      var y = cy + Math.sin(th) * rr * w * tilt +
+              Math.sin(th * 2 + wob) * rr * 0.045;       /* depth wobble */
+      if (a === 0) rctx.moveTo(x, y); else rctx.lineTo(x, y);
+    }
+    rctx.closePath();
+    rctx.strokeStyle = "rgba(140,240,180," + alpha.toFixed(3) + ")";
+    rctx.lineWidth = 2.4 - phase * 1.4;
+    rctx.stroke();
+  }
+  /* core ball, the Tremmen seat */
+  var core = R * 0.085 * (1 + 0.16 * Math.sin(t * 0.004 * pulseVel));
+  var g = rctx.createRadialGradient(cx + sway, cy, 0, cx + sway, cy, core * 2.2);
+  g.addColorStop(0, "rgba(220,255,230,0.95)");
+  g.addColorStop(0.45, "rgba(140,240,180,0.55)");
+  g.addColorStop(1, "rgba(140,240,180,0)");
+  rctx.fillStyle = g;
+  rctx.beginPath(); rctx.arc(cx + sway, cy, core * 2.2, 0, Math.PI * 2); rctx.fill();
+}
+function ringsFrame(t) {
+  requestAnimationFrame(ringsFrame);
+  if (!ringsOn) return;
+  var housing = $("housing"), W = housing.clientWidth, H = housing.clientHeight;
+  if (ringsCanvas.width !== W || ringsCanvas.height !== H) {
+    ringsCanvas.width = W; ringsCanvas.height = H;
+  }
+  rctx.clearRect(0, 0, W, H);
+  if (document.body.classList.contains("cardboard")) {
+    drawRings(W * 0.25, H * 0.5, Math.min(W * 0.24, H * 0.46), t);
+    drawRings(W * 0.75, H * 0.5, Math.min(W * 0.24, H * 0.46), t);
+  } else {
+    drawRings(W * 0.5, H * 0.5, Math.min(W * 0.42, H * 0.47), t);
+  }
+}
+requestAnimationFrame(ringsFrame);
+log("Secure context: " + (window.isSecureContext ? "YES — permission can pull." :
+  "NO — camera needs HTTPS."));
+</script>
+</body>
+</html>
