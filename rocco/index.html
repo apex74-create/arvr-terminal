@@ -35,6 +35,13 @@
 .clear{margin:8px 0;padding:10px}button{padding:12px 14px;font-size:15px}textarea{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.drone,.bob,.rotor{animation:none}}
 video,canvas{width:100%;border-radius:8px;background:#000;display:block}
+.luxwrap{position:relative}
+#lux{position:absolute;inset:0;height:100%;display:none}
+#luxbadge{position:absolute;left:8px;top:8px;z-index:2;display:none;background:#000c;color:#fff;
+ border:1px solid #fff;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:800;letter-spacing:1px}
+button.on{background:#f2ecd8;color:#17180f;border-color:#fff}
+.luxamt{display:flex;align-items:center;gap:8px;font-size:13px;color:#c8c2a4}
+.luxamt input{accent-color:#f2ecd8;min-height:28px}
 .wrap{max-width:1100px;margin:auto;padding:14px}
 .plate{background:linear-gradient(160deg,#3a3d2c,#24261b);border:2px solid #6b6f52;border-radius:14px;padding:16px;position:relative;box-shadow:0 6px 24px #000a}
 .bolt{position:absolute;width:14px;height:14px;background:#c9a86a;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
@@ -63,12 +70,17 @@ button.listening{background:#b8432f;color:#fff}
 <h1>ROCCO</h1><p class="sub">CAMO-NET PORTAL · drones on patrol · survival library baby. He quotes the shelf with its citation, or says NO MEASURE. He does not invent.</p>
 <div class="clear"><div id="seat">SEAT: checking…</div></div>
 <div class="grid"><div>
-<div class="clear"><b>PORTAL OPTICS — PICTURE + OUTLINE</b>
-<video id="cam" autoplay playsinline muted></video>
+<div class="clear"><b>PORTAL OPTICS — PICTURE + OUTLINE + BLENDED LUX</b>
+<div class="luxwrap"><video id="cam" autoplay playsinline muted></video>
+<canvas id="lux" width="640" height="360"></canvas>
+<div id="luxbadge">BLENDED LUX · LIVE PICTURE PROCESSING · NOT THERMAL</div></div>
 <canvas id="outline" width="640" height="360" style="display:none"></canvas>
 <div class="row"><button id="camgo" class="alt">📷 OPEN CAMERA</button>
+<button id="luxbtn" class="alt">BLENDED LUX: OFF</button>
 <button id="snap" class="alt" disabled>TAKE PICTURE</button>
 <button id="outl" class="alt" disabled>OUTLINE</button></div>
+<div class="row"><label class="luxamt">LUX BLEND <input id="luxamt" type="range" min="0" max="100" value="65">
+<span id="luxval">65%</span></label></div>
 <div id="camstate" style="font-size:13px;color:#c8c2a4;margin-top:8px">Camera: not asked yet. Picture stays on this face.
 Schematic shelf: NEXT TEACHING SHELF — advanced mechanical engineering schematics NOT trained yet, NO MEASURE. Rocco's seat today is the survival library text.</div>
 </div>
@@ -152,4 +164,49 @@ $('outl').onclick=()=>{if(!grab())return;const c=$('outline'),x=c.getContext('2d
   out.data[p]=m;out.data[p+1]=m*0.85;out.data[p+2]=m*0.4;out.data[p+3]=255}
  x.putImageData(out,0,0);
  $('camstate').textContent='Outline drawn — edges only, portal style. Schematic understanding: next teaching shelf, not trained, NO MEASURE.'};
+// BLENDED LUX live: black-white lux blend + outline, on the fly while
+// watching. Picture processing on the live feed, labeled, not thermal.
+// Per frame at reduced width: luminance, contrast stretch, shadow lux
+// lift, inverted-luminance blend by slider, Sobel edges laid over.
+let luxOn=false,luxRAF=0;
+const luxOff=document.createElement('canvas');
+function luxFrame(){
+ if(!luxOn)return;
+ const v=$('cam');
+ if(v.videoWidth){
+  const W=480,H=Math.max(2,Math.round(480*v.videoHeight/v.videoWidth));
+  if(luxOff.width!==W||luxOff.height!==H){luxOff.width=W;luxOff.height=H}
+  const ox=luxOff.getContext('2d',{willReadFrequently:true});
+  ox.drawImage(v,0,0,W,H);
+  const img=ox.getImageData(0,0,W,H),d=img.data,amt=$('luxamt').value/100;
+  const lum=new Float32Array(W*H);
+  for(let i=0,p=0;i<W*H;i++,p+=4)lum[i]=0.3*d[p]+0.59*d[p+1]+0.11*d[p+2];
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const n=j*W+i,p=n*4;
+   let base=(lum[n]-128)*1.35+128;               // contrast stretch
+   if(base<80)base+=(80-base)*0.35;              // shadow lux lift
+   let out=base*(1-amt*0.45)+(255-base)*(amt*0.45); // inverted blend
+   if(i>0&&i<W-1&&j>0&&j<H-1){                  // outline over
+    const gx=lum[n+1]-lum[n-1],gy=lum[n+W]-lum[n-W];
+    out+=Math.min(160,(Math.abs(gx)+Math.abs(gy))*amt*1.6)}
+   out=out<0?0:out>255?255:out;
+   d[p]=out;d[p+1]=out;d[p+2]=out;d[p+3]=255}
+  ox.putImageData(img,0,0);
+  const c=$('lux');if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  c.getContext('2d').drawImage(luxOff,0,0);
+ }
+ luxRAF=requestAnimationFrame(luxFrame);
+}
+$('luxamt').oninput=()=>{$('luxval').textContent=$('luxamt').value+'%'};
+$('luxbtn').onclick=()=>{
+ luxOn=!luxOn;
+ $('luxbtn').textContent='BLENDED LUX: '+(luxOn?'ON':'OFF');
+ $('luxbtn').classList.toggle('on',luxOn);
+ $('lux').style.display=luxOn?'block':'none';
+ $('luxbadge').style.display=luxOn?'block':'none';
+ if(luxOn){luxFrame();
+  $('camstate').textContent=$('cam').videoWidth?
+   'BLENDED LUX LIVE — black-white blend + outline on the fly. Picture processing, not thermal.':
+   'BLENDED LUX armed — NO MEASURE until camera is live. Press OPEN CAMERA; lux throws itself in the second the feed lands.'}
+ else{cancelAnimationFrame(luxRAF);
+  $('camstate').textContent='Blended Lux off — plain live feed.'}};
 </script></body></html>
