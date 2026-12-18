@@ -66,6 +66,10 @@
   video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0a0c0a; }
   video.ir { filter: sepia(1) hue-rotate(-18deg) saturate(3.2) contrast(1.25) brightness(1.05); }
   video.outline { filter: grayscale(1) invert(1) contrast(2.4) brightness(1.1); }
+  .luxcv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; background: #000; }
+  #luxbadge { position: absolute; left: 12px; top: 52px; z-index: 8; display: none;
+    background: rgba(0,0,0,.8); color: #fff; border: 1px solid #fff; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; font-weight: 800; letter-spacing: 1px; pointer-events: none; }
   #hood { position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 14px;
     background: linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 28%,
       rgba(255,255,255,0) 72%, rgba(255,255,255,.06) 100%);
@@ -209,8 +213,9 @@
   <div class="sub">HUNTER GOGGLE &middot; CLEAR HOOD &middot; LIVE OPTICS</div></div>
 
   <div id="housingwrap"><div id="housing">
-    <div class="eye" id="eyeL"><video id="vidL" autoplay playsinline muted></video></div>
-    <div class="eye" id="eyeR"><video id="vidR" autoplay playsinline muted></video></div>
+    <div class="eye" id="eyeL"><video id="vidL" autoplay playsinline muted></video><canvas class="luxcv" id="luxL" width="640" height="360"></canvas></div>
+    <div class="eye" id="eyeR"><video id="vidR" autoplay playsinline muted></video><canvas class="luxcv" id="luxR" width="640" height="360"></canvas></div>
+    <div id="luxbadge">BLENDED LUX · LIVE PICTURE PROCESSING · NOT THERMAL</div>
     <div id="feedstate">FEED NOT PULLED YET<br>Press PULL ARVR PERMISSION. Your browser asks. You allow. The live feed fills the viewer.</div>
     <canvas id="rings"></canvas>
     <div id="pulse"></div>
@@ -231,6 +236,11 @@
     <button id="cardboard">CARDBOARD: OFF</button>
     <button id="hudbtn" class="on">SCOPE HUD: ON</button>
     <button id="mode">DAY OPTICS</button>
+    <button id="luxbtn">BLENDED LUX: OFF</button>
+  </div>
+  <div class="row">
+    <div class="slider"><label for="luxamt">LUX BLEND <span id="luxval">65%</span></label>
+      <input type="range" id="luxamt" min="0" max="100" value="65"></div>
   </div>
   <div class="row">
     <button id="capture">CAPTURE PICTOGRAPH</button>
@@ -462,6 +472,67 @@ $("mode").addEventListener("click", function () {
   headingHud(null); hud();
   log("Optics mode " + modes[modeIdx] +
     (modeIdx ? " (picture processing on the live feed, not a thermal sensor)." : "."));
+});
+/* BLENDED LUX live: black-white lux blend + outline, on the fly while
+   watching, both eyes. Picture processing on the live feed, labeled,
+   not thermal. Reduced-width per-frame: luminance, contrast stretch,
+   shadow lux lift, inverted-luminance blend by slider, Sobel outline. */
+var luxOn = false, luxRAF = 0;
+var luxOff = document.createElement("canvas");
+function luxFrame() {
+  if (!luxOn) return;
+  var v = $("vidL");
+  if (v.videoWidth) {
+    var W = 480, H = Math.max(2, Math.round(480 * v.videoHeight / v.videoWidth));
+    if (luxOff.width !== W || luxOff.height !== H) { luxOff.width = W; luxOff.height = H; }
+    var ox = luxOff.getContext("2d", { willReadFrequently: true });
+    ox.drawImage(v, 0, 0, W, H);
+    var img = ox.getImageData(0, 0, W, H), d = img.data;
+    var amt = $("luxamt").value / 100;
+    var lum = new Float32Array(W * H);
+    for (var i = 0, p = 0; i < W * H; i++, p += 4) {
+      lum[i] = 0.3 * d[p] + 0.59 * d[p + 1] + 0.11 * d[p + 2];
+    }
+    for (var j = 0; j < H; j++) for (var k = 0; k < W; k++) {
+      var n = j * W + k, q = n * 4;
+      var base = (lum[n] - 128) * 1.35 + 128;
+      if (base < 80) base += (80 - base) * 0.35;
+      var out = base * (1 - amt * 0.45) + (255 - base) * (amt * 0.45);
+      if (k > 0 && k < W - 1 && j > 0 && j < H - 1) {
+        var gx = lum[n + 1] - lum[n - 1], gy = lum[n + W] - lum[n - W];
+        out += Math.min(160, (Math.abs(gx) + Math.abs(gy)) * amt * 1.6);
+      }
+      out = out < 0 ? 0 : out > 255 ? 255 : out;
+      d[q] = out; d[q + 1] = out; d[q + 2] = out; d[q + 3] = 255;
+    }
+    ox.putImageData(img, 0, 0);
+    ["luxL", "luxR"].forEach(function (id) {
+      var c = $(id);
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      c.getContext("2d").drawImage(luxOff, 0, 0);
+    });
+  }
+  luxRAF = requestAnimationFrame(luxFrame);
+}
+$("luxamt").addEventListener("input", function () {
+  $("luxval").textContent = this.value + "%";
+});
+$("luxbtn").addEventListener("click", function () {
+  luxOn = !luxOn;
+  this.textContent = "BLENDED LUX: " + (luxOn ? "ON" : "OFF");
+  this.className = luxOn ? "on" : "";
+  $("luxL").style.display = luxOn ? "block" : "none";
+  $("luxR").style.display = luxOn ? "block" : "none";
+  $("luxbadge").style.display = luxOn ? "block" : "none";
+  if (luxOn) {
+    luxFrame();
+    log($("vidL").videoWidth
+      ? "BLENDED LUX LIVE — black-white blend + outline on the fly, both eyes. Picture processing, not thermal."
+      : "BLENDED LUX armed — NO MEASURE until feed is live. Pull permission; lux throws itself in when the feed lands.");
+  } else {
+    cancelAnimationFrame(luxRAF);
+    log("Blended Lux off — plain live feed.");
+  }
 });
 $("flip").addEventListener("click", function () {
   facing = facing === "environment" ? "user" : "environment";
